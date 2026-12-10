@@ -1,0 +1,307 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                  String               @id @default(cuid())
+  name                String
+  email               String               @unique
+  passwordHash        String
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  documents           Document[]
+  folders             Folder[]
+  conversations       Conversation[]
+  aiUsage             AIUsage[]
+  studyMaterials      StudyMaterial[]
+  flashcardDecks      FlashcardDeck[]
+  flashcards          Flashcard[]
+  quizzes             Quiz[]
+  quizAttempts        QuizAttempt[]
+  studyGenerationJobs StudyGenerationJob[]
+}
+
+model Folder {
+  id        String     @id @default(cuid())
+  name      String
+  userId    String
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  documents Document[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@unique([userId, name])
+  @@index([userId])
+}
+
+model Document {
+  id            String          @id @default(cuid())
+  title         String
+  description   String?
+  originalName  String?
+  mimeType      String
+  sizeBytes     Int
+  storageKey    String
+  status        DocumentStatus  @default(UPLOADED)
+  failureReason String?
+  extractedText String?
+  userId        String
+  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  folderId      String?
+  folder        Folder?         @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  tags          DocumentTag[]
+  chunks        DocumentChunk[]
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  processedAt   DateTime?
+
+  @@index([userId, status])
+  @@index([folderId])
+}
+
+model DocumentTag {
+  id         String   @id @default(cuid())
+  name       String
+  documentId String
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, name])
+  @@index([name])
+}
+
+model DocumentChunk {
+  id         String                      @id @default(cuid())
+  documentId String
+  document   Document                    @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  chunkIndex Int
+  content    String
+  embedding  Unsupported("vector(768)")?
+
+  @@unique([documentId, chunkIndex])
+  @@index([documentId])
+}
+
+model Conversation {
+  id        String        @id @default(cuid())
+  title     String        @default("New conversation")
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages  ChatMessage[]
+  aiUsage   AIUsage[]
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  @@index([userId, updatedAt])
+}
+
+model ChatMessage {
+  id             String          @id @default(cuid())
+  conversationId String
+  conversation   Conversation    @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           ChatMessageRole
+  content        String          @db.Text
+  provider       String?
+  citations      Json?
+  metadata       Json?
+  createdAt      DateTime        @default(now())
+
+  @@index([conversationId, createdAt])
+}
+
+model AIUsage {
+  id              String        @id @default(cuid())
+  userId          String
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  conversationId  String?
+  conversation    Conversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  provider        String
+  task            String
+  promptChars     Int
+  completionChars Int
+  latencyMs       Int
+  createdAt       DateTime      @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model StudyMaterial {
+  id             String            @id @default(cuid())
+  userId         String
+  user           User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind           StudyMaterialKind
+  title          String
+  body           String            @db.Text
+  structuredData Json?
+  sourceRefs     Json
+  provider       String
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  @@index([userId, kind, updatedAt])
+}
+
+model FlashcardDeck {
+  id        String      @id @default(cuid())
+  userId    String
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  cards     Flashcard[]
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  @@unique([userId, name])
+  @@index([userId])
+}
+
+model Flashcard {
+  id         String              @id @default(cuid())
+  userId     String
+  user       User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deckId     String?
+  deck       FlashcardDeck?      @relation(fields: [deckId], references: [id], onDelete: SetNull)
+  question   String              @db.Text
+  answer     String              @db.Text
+  topic      String
+  difficulty FlashcardDifficulty
+  favorite   Boolean             @default(false)
+  sourceRefs Json?
+  createdAt  DateTime            @default(now())
+  updatedAt  DateTime            @updatedAt
+
+  @@index([userId, topic])
+  @@index([deckId])
+}
+
+model Quiz {
+  id               String         @id @default(cuid())
+  userId           String
+  user             User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title            String
+  difficulty       QuizDifficulty
+  topic            String?
+  timeLimitSeconds Int?
+  documentIds      Json
+  questions        QuizQuestion[]
+  attempts         QuizAttempt[]
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  @@index([userId, createdAt])
+}
+
+model QuizQuestion {
+  id            String              @id @default(cuid())
+  quizId        String
+  quiz          Quiz                @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  order         Int
+  type          QuizQuestionType
+  prompt        String              @db.Text
+  options       Json?
+  correctAnswer String              @db.Text
+  explanation   String              @db.Text
+  topic         String
+  difficulty    FlashcardDifficulty
+  sourceRefs    Json
+
+  @@unique([quizId, order])
+  @@index([quizId])
+}
+
+model QuizAttempt {
+  id          String   @id @default(cuid())
+  quizId      String
+  quiz        Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  score       Int
+  total       Int
+  answers     Json
+  results     Json
+  startedAt   DateTime
+  submittedAt DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  @@index([userId, submittedAt])
+  @@index([quizId, submittedAt])
+}
+
+model StudyGenerationJob {
+  id        String                @id @default(cuid())
+  userId    String
+  user      User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      StudyGenerationType
+  status    StudyGenerationStatus @default(QUEUED)
+  input     Json
+  result    Json?
+  error     String?               @db.Text
+  createdAt DateTime              @default(now())
+  updatedAt DateTime              @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+}
+
+enum StudyMaterialKind {
+  SHORT_SUMMARY
+  DETAILED_SUMMARY
+  CHAPTER_SUMMARY
+  TOPIC_SUMMARY
+  KEY_TAKEAWAYS
+  DEFINITIONS
+  FORMULAS
+  REVISION_NOTES
+  GLOSSARY
+}
+
+enum FlashcardDifficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum QuizDifficulty {
+  EASY
+  MEDIUM
+  HARD
+  MIXED
+}
+
+enum QuizQuestionType {
+  MULTIPLE_CHOICE
+  TRUE_FALSE
+  FILL_IN_BLANK
+  SHORT_ANSWER
+  SCENARIO_BASED
+  CODE_BASED
+  INTERVIEW_STYLE
+}
+
+enum StudyGenerationType {
+  MATERIAL
+  FLASHCARDS
+  QUIZ
+}
+
+enum StudyGenerationStatus {
+  QUEUED
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum ChatMessageRole {
+  USER
+  ASSISTANT
+}
+
+enum DocumentStatus {
+  UPLOADED
+  PROCESSING
+  PROCESSED
+  FAILED
+}

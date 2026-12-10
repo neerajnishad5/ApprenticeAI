@@ -1,36 +1,162 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ApprenticeAI - An adaptive, document-grounded learning platform
 
-## Getting Started
+AI-powered adaptive learning platform with authenticated document management,
+a document-grounded AI tutor, & generated study materials.
 
-First, run the development server:
+## Technology
+
+- Next.js 16 App Router
+- React 19 & TypeScript
+- Tailwind CSS
+- PostgreSQL 16 with pgvector
+- Prisma
+- Zod
+- Vitest
+
+## Theme
+
+The UI uses shared light & dark color tokens in `app/globals.css`, matching
+the warm green palette. Theme choice follows the system preference initially
+and can be changed with the in-app toggle; manual choices are stored in the
+browser.
+
+## Local setup
+
+1. Install dependencies:
+
+   ```bash
+   npm install
+   ```
+
+2. Copy the environment template:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+3. Configure `GEMINI_API_KEY` & `GROQ_API_KEY` in `.env`, then start PostgreSQL & Redis:
+
+   ```bash
+   docker compose up -d
+   ```
+
+4. Generate Prisma Client & apply checked-in migrations:
+
+   ```bash
+   npm run db:generate
+   npm run db:migrate:deploy
+   ```
+
+   Use `npm run db:migrate` when creating a new migration during development;
+   Prisma's development flow also requires permission to create a shadow database.
+
+5. In separate terminals, start the application & background workers:
+
+   ```bash
+   npm run dev
+   ```
+
+   ```bash
+   npm run worker:documents
+   ```
+
+   ```bash
+   npm run worker:study
+   ```
+
+Open http://localhost:3000. The database health endpoint is
+http://localhost:3000/api/health.
+
+The tutor uses Gemini `gemini-3.5-flash-lite` for study explanations and
+Groq `openai/gpt-oss-20b` for quick follow-ups by default. Change the
+server-side `GEMINI_CHAT_MODEL` or `GROQ_CHAT_MODEL` values if those models
+are unavailable for your account.
+
+## Verification
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm run lint
+npm run typecheck
+npm test
+npm run build
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Phase scope
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Included:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- Next.js & TypeScript foundation
+- Strict environment validation
+- Prisma/PostgreSQL & pgvector migration setup
+- Database health endpoint
+- Vitest & lint/typecheck scripts
+- Docker Compose for local PostgreSQL
 
-## Learn More
+Phase 1 includes:
 
-To learn more about Next.js, take a look at the following resources:
+- Email/password registration & login
+- Encrypted, HTTP-only session cookies
+- Password hashing with bcrypt
+- Protected dashboard route
+- User lookup & account-level session isolation
+- Zod validation for authentication requests
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Phase 2 includes:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- PDF, DOCX, TXT, & direct-text document ingestion
+- Secure local original-file storage outside PostgreSQL
+- Folder & tag organization
+- BullMQ & Redis background processing
+- PDF/DOCX text extraction & text normalization
+- 1,800-character chunk generation
+- Gemini 768-dimension embeddings with pgvector storage
+- Processing status, retry, rename/edit, delete, & extracted-text viewer
+- User-isolated document APIs & routes
 
-## Deploy on Vercel
+Phase 3 includes:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+- Gemini & Groq providers behind a shared typed interface
+- Task-based model routing & compatible pre-token streaming fallback
+- Zod-validated structured generation
+- Bounded retry/timeouts for provider requests & per-user AI rate limiting
+- Gemini-embedding/pgvector semantic retrieval scoped to the current user
+- Streaming, source-cited tutor conversations persisted in PostgreSQL
+- Conversation history, rename/delete, response regeneration, & stop
+- Document selection & eight explanation modes
+- Markdown rendering with code syntax highlighting
+- AI usage tracking (prompt/completion character counts & latency)
+- Server-only API keys for both providers
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Phase 4 includes:
+
+- AI-generated short/detailed, chapter/topic, takeaway, definition, formula,
+  revision-note, & glossary materials with source references
+- AI-generated & manual flashcards, editable cards, favorites, & decks
+- Configurable quizzes, saved attempts, scoring, answer explanations, and
+  attempt review
+- User-scoped resource APIs & Prisma persistence
+- Redis/BullMQ generation jobs with a separate study worker & job status polling
+- AI usage tracking & rate limits for material generation
+
+Phase 4 operational notes:
+
+- Start `npm run worker:study` as well as `npm run worker:documents`; both require
+  Redis to be available.
+- Generation uses bounded document context (up to 24 chunks / 36,000 characters)
+  or topic-focused semantic retrieval. Each citation links back to its source
+  document & includes a short excerpt.
+- Quiz answers are currently graded by normalized exact-text comparison.
+  Semantic grading for open-ended answers is not included.
+- Time limits are enforced by the quiz UI timer; server-side timed-attempt
+  enforcement is not included.
+
+Phase 5 & later adaptive-learning features have not been started.
+
+## Architecture rules
+
+- Keep server secrets in environment variables only.
+- Keep business logic outside API route handlers & UI components.
+- Validate external & AI-produced data with Zod.
+- Use Prisma migrations for all database schema changes.
+- AI text providers are interchangeable; embeddings use the dedicated Gemini
+  embedding model & remain separate from text-provider routing.
