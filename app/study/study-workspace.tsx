@@ -9,6 +9,7 @@ import { FlashcardsPanel } from "./flashcards-panel";
 import { QuizzesPanel } from "./quizzes-panel";
 import { FlashcardReviewPanel } from "./flashcard-review-panel";
 import type { StudyDocument } from "./study-shared";
+import { AI_STUDY_GENERATION_ENABLED } from "@/lib/study-materials/feature-flags";
 
 const tabs = [
   { id: "materials", label: "Summaries & glossary" },
@@ -48,7 +49,7 @@ export function StudyWorkspace({ documents }: { documents: StudyDocument[] }) {
           <p className="text-sm uppercase tracking-[0.2em] text-primary">Learn</p>
           <h1 className="mt-2 text-3xl font-bold sm:text-4xl">Study materials</h1>
           <p className="mt-2 max-w-2xl text-sm text-secondary-text">
-            Turn your processed documents into revision notes, flashcards, and quizzes.
+            Manage your study resources, create flashcards manually, and review cards that are due.
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -65,7 +66,8 @@ export function StudyWorkspace({ documents }: { documents: StudyDocument[] }) {
         </div>
       </header>
 
-      <div className="mt-8 grid gap-6 lg:grid-cols-[270px_minmax(0,1fr)]">
+      <div className={`mt-8 grid gap-6 ${AI_STUDY_GENERATION_ENABLED ? "lg:grid-cols-[270px_minmax(0,1fr)]" : ""}`}>
+        {AI_STUDY_GENERATION_ENABLED && (
         <aside className="h-fit border border-border bg-card p-5">
           <h2 className="font-semibold">Source documents</h2>
           <p className="mt-1 text-xs text-secondary-text">
@@ -97,6 +99,7 @@ export function StudyWorkspace({ documents }: { documents: StudyDocument[] }) {
             {selectedDocumentIds.length} selected
           </p>
         </aside>
+        )}
 
         <section className="min-w-0">
           <div className="flex flex-wrap gap-2 border-b border-border pb-3">

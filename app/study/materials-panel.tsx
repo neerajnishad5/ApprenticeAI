@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { readApiError, SourceReferences, waitForStudyJob } from "./study-shared";
+import { AI_STUDY_GENERATION_ENABLED } from "@/lib/study-materials/feature-flags";
 
 type Material = {
   id: string;
@@ -135,6 +136,7 @@ export function MaterialsPanel({
 
   return (
     <div className="space-y-5">
+      {AI_STUDY_GENERATION_ENABLED ? (
       <section className="  border border-border bg-card p-5 sm:p-6">
         <h2 className="text-lg font-semibold">Generate from documents</h2>
         <p className="mt-1 text-sm text-secondary-text">
@@ -165,6 +167,11 @@ export function MaterialsPanel({
         </form>
         {error && <p className="mt-4   bg-error-surface px-4 py-3 text-sm text-error">{error}</p>}
       </section>
+      ) : (
+        <p role="status" className="border border-border bg-card p-4 text-sm text-secondary-text">
+          AI summary and glossary generation is temporarily paused while we improve generation speed. Your saved materials are still available below.
+        </p>
+      )}
 
       <section className="space-y-4">
         <div className="flex items-center justify-between">

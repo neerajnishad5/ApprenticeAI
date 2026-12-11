@@ -1,6 +1,7 @@
 import "server-only";
 
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import { getIronSession, type SessionOptions } from "iron-session";
 
 export type AuthSession = {
@@ -28,6 +29,8 @@ export function getSessionOptions(): SessionOptions {
 }
 
 export async function getAuthSession() {
-  return getIronSession<AuthSession>(await cookies(), getSessionOptions());
+  await connection();
+  const cookieStore = await cookies();
+  return getIronSession<AuthSession>(cookieStore, getSessionOptions());
 }
 

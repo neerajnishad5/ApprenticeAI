@@ -7,6 +7,7 @@ import {
   type StudyDocument,
   waitForStudyJob,
 } from "./study-shared";
+import { AI_STUDY_GENERATION_ENABLED } from "@/lib/study-materials/feature-flags";
 
 type Deck = { id: string; name: string; _count?: { cards: number } };
 type Flashcard = {
@@ -295,6 +296,7 @@ export function FlashcardsPanel({
 
   return (
     <div className="space-y-5">
+      {AI_STUDY_GENERATION_ENABLED ? (
       <section className="border border-border bg-card p-5 sm:p-6">
         <h2 className="text-lg font-semibold">Generate flashcards</h2>
         <form
@@ -354,6 +356,11 @@ export function FlashcardsPanel({
           </p>
         </form>
       </section>
+      ) : (
+        <p role="status" className="border border-border bg-card p-4 text-sm text-secondary-text">
+          AI flashcard generation is temporarily paused while we improve generation speed. You can still create cards manually, manage decks, and review saved cards.
+        </p>
+      )}
 
       <section className=" border border-border bg-card p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
