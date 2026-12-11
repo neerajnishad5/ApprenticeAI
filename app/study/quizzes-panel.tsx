@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { readApiError, SourceReferences, waitForStudyJob } from "./study-shared";
 import { EditableQuiz, QuizEditor } from "./quiz-editor";
+import { AI_STUDY_GENERATION_ENABLED } from "@/lib/study-materials/feature-flags";
 
 type QuizSummary = {
   id: string;
@@ -312,6 +313,12 @@ export function QuizzesPanel({
     <div className="space-y-5">
       {!activeQuiz && !editingQuizId && (
         <>
+          {!AI_STUDY_GENERATION_ENABLED && (
+            <p role="status" className="border border-border bg-card p-4 text-sm text-secondary-text">
+              AI quiz generation is temporarily paused while we improve generation speed. Your saved quizzes and attempts are still available here.
+            </p>
+          )}
+          {AI_STUDY_GENERATION_ENABLED && (
           <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
             <h2 className="text-lg font-semibold">Create a quiz</h2>
             <p className="mt-1 text-sm text-secondary-text">
@@ -340,6 +347,7 @@ export function QuizzesPanel({
               </button>
             </form>
           </section>
+          )}
 
           <section>
             <h2 className="text-xl font-semibold">Saved quizzes</h2>

@@ -142,6 +142,9 @@ Phase 4 operational notes:
 
 - Start `npm run worker:study` as well as `npm run worker:documents`; both require
   Redis to be available.
+- AI generation controls for summaries, glossaries, generated flashcards, and
+  quizzes are temporarily hidden while generation speed is improved. Existing
+  resources, manual flashcards, reviews, and quiz attempts remain available.
 - Generation uses bounded document context (up to 24 chunks / 36,000 characters)
   or topic-focused semantic retrieval. Each citation links back to its source
   document & includes a short excerpt.

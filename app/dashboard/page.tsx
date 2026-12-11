@@ -44,18 +44,20 @@ async function DashboardContent() {
         >
           Ask AI Tutor
         </Link>
-        <Link
-          href="/study"
-          className="ml-3 mt-6 inline-flex rounded-lg border border-border px-4 py-2 font-semibold hover:bg-secondary"
-        >
-          Study materials
-        </Link>
-        <Link
-          href="/progress"
-          className="ml-3 mt-6 inline-flex rounded-lg border border-border px-4 py-2 font-semibold hover:bg-secondary"
-        >
-          Learning progress
-        </Link>
+        <div className="hide display-none" style={{ display: "none" }}>
+          <Link
+            href="/study"
+            className="ml-3 mt-6 inline-flex rounded-lg border border-border px-4 py-2 font-semibold hover:bg-secondary"
+          >
+            Study materials
+          </Link>
+          <Link
+            href="/progress"
+            className="ml-3 mt-6 inline-flex rounded-lg border border-border px-4 py-2 font-semibold hover:bg-secondary"
+          >
+            Learning progress
+          </Link>
+        </div>
         <SignOutButton />
       </div>
     </section>
