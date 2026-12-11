@@ -35,6 +35,8 @@ export function DocumentLibrary({
   const [folders, setFolders] = useState(initialFolders);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [tab, setTab] = useState<"upload" | "text">("upload");
 
   async function refresh() {
@@ -45,14 +47,15 @@ export function DocumentLibrary({
 
   async function createFolder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const response = await fetch("/api/folders", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: form.get("folderName") }),
     });
     if (response.ok) {
-      event.currentTarget.reset();
+      formElement.reset();
       const data = await response.json();
       setFolders((current) => [
         ...current,
@@ -65,36 +68,67 @@ export function DocumentLibrary({
 
   async function upload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const formElement = event.currentTarget;
     setPending(true);
     setError("");
-    const form = new FormData(event.currentTarget);
+    setSuccess("");
+    const form = new FormData(formElement);
 
-    const response = await fetch(
-      tab === "upload" ? "/api/documents/upload" : "/api/documents/text",
-      tab === "upload"
-        ? { method: "POST", body: form }
-        : {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              title: form.get("title"),
-              description: form.get("description"),
-              content: form.get("content"),
-              folderId: form.get("folderId") || null,
-              tags: String(form.get("tags") ?? "")
-                .split(",")
-                .map((tag) => tag.trim())
-                .filter(Boolean),
-            }),
-          },
-    );
-    setPending(false);
-    if (!response.ok) {
-      setError((await response.json()).error ?? "Upload failed.");
-      return;
+    try {
+      const response = await fetch(
+        tab === "upload" ? "/api/documents/upload" : "/api/documents/text",
+        tab === "upload"
+          ? { method: "POST", body: form }
+          : {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                title: form.get("title"),
+                description: form.get("description"),
+                content: form.get("content"),
+                folderId: form.get("folderId") || null,
+                tags: String(form.get("tags") ?? "")
+                  .split(",")
+                  .map((tag) => tag.trim())
+                  .filter(Boolean),
+              }),
+            },
+      );
+      if (!response.ok) {
+        const data = (await response.json().catch(() => null)) as
+          | { error?: string }
+          | null;
+        setError(data?.error ?? "Upload failed.");
+        return;
+      }
+
+      const data = (await response.json()) as {
+        documents?: { id: string }[];
+        document?: { id: string };
+      };
+      const addedCount = data.documents?.length ?? (data.document ? 1 : 0);
+      if (addedCount === 0) {
+        throw new Error("The server accepted the upload but returned no document.");
+      }
+      formElement.reset();
+      setSelectedFiles([]);
+      setSuccess(
+        `${addedCount} ${addedCount === 1 ? "document" : "documents"} added. Text extraction and search indexing are starting in the background.`,
+      );
+      try {
+        await refresh();
+      } catch (cause) {
+        setError(
+          cause instanceof Error
+            ? `Upload succeeded, but the library could not refresh: ${cause.message}`
+            : "Upload succeeded, but the library could not refresh. Reload this page to see the document.",
+        );
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Upload failed.");
+    } finally {
+      setPending(false);
     }
-    event.currentTarget.reset();
-    await refresh();
   }
 
   async function retry(id: string) {
@@ -146,7 +180,7 @@ export function DocumentLibrary({
                 placeholder="New folder"
                 className="min-w-0 flex-1 border border-border bg-sidebar px-3 py-2"
               />
-              <button className="bg-primary px-3 py-2 font-semibold text-on-primary">
+              <button className="bg-primary px-3 py-2 font-semibold text-on-primary hover:cursor-pointer">
                 Add
               </button>
             </form>
@@ -169,14 +203,22 @@ export function DocumentLibrary({
           <div className=" border border-border bg-card p-5">
             <div className="flex gap-2">
               <button
-                onClick={() => setTab("upload")}
-                className={` px-4 py-2 text-sm ${tab === "upload" ? "bg-primary text-on-primary" : "border border-border"}`}
+                onClick={() => {
+                  setTab("upload");
+                  setError("");
+                  setSuccess("");
+                }}
+                className={` px-4 py-2 text-sm cursor-pointer ${tab === "upload" ? "bg-primary text-on-primary" : "border border-border"}`}
               >
                 Upload files
               </button>
               <button
-                onClick={() => setTab("text")}
-                className={` px-4 py-2 text-sm ${tab === "text" ? "bg-primary text-on-primary" : "border border-border"}`}
+                onClick={() => {
+                  setTab("text");
+                  setError("");
+                  setSuccess("");
+                }}
+                className={` px-4 py-2 text-sm cursor-pointer ${tab === "text" ? "bg-primary text-on-primary" : "border border-border"}`}
               >
                 Add text
               </button>
@@ -186,9 +228,14 @@ export function DocumentLibrary({
                 {error}
               </p>
             )}
+            {success && (
+              <p role="status" className="mt-4 bg-success/10 px-4 py-3 text-sm text-success">
+                {success}
+              </p>
+            )}
             <form onSubmit={upload} className="mt-5 grid gap-4 md:grid-cols-2">
               {tab === "upload" ? (
-                <label className="md:col-span-2 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-border bg-sidebar px-6 py-10 text-center transition hover:border-primary hover:bg-secondary/50">
+                <label className={`md:col-span-2 flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-border bg-sidebar px-6 py-10 text-center transition hover:border-primary hover:bg-secondary/50 ${pending ? "cursor-wait opacity-70" : "cursor-pointer"}`}>
                   <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
                     <svg
                       xmlns="http://www.w3.org/2000/svg"
@@ -208,12 +255,30 @@ export function DocumentLibrary({
                   </div>
 
                   <span className="font-semibold text-foreground">
-                    Click to upload documents
+                    {selectedFiles.length
+                      ? "Click to replace selected files"
+                      : "Click to choose documents"}
                   </span>
 
                   <span className="mt-1 text-sm text-secondary-text">
-                    Select PDF, DOCX, or TXT files (multiple files supported)
+                    PDF, DOCX, or TXT · up to 20 MB each · multiple files supported
                   </span>
+
+                  {selectedFiles.length > 0 && (
+                    <ul aria-live="polite" className="mt-4 w-full max-w-xl space-y-2 text-left">
+                      {selectedFiles.map((file, index) => (
+                        <li
+                          key={`${file.name}-${file.lastModified}-${index}`}
+                          className="flex flex-wrap justify-between gap-x-4 gap-y-1 border border-border bg-card px-3 py-2 text-sm"
+                        >
+                          <span className="break-all font-medium text-foreground">{file.name}</span>
+                          <span className="shrink-0 text-secondary-text">
+                            {(file.size / (1024 * 1024)).toFixed(2)} MB
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
 
                   <input
                     name="files"
@@ -221,6 +286,12 @@ export function DocumentLibrary({
                     multiple
                     accept=".pdf,.docx,.txt"
                     required
+                    disabled={pending}
+                    onChange={(event) => {
+                      setSelectedFiles(Array.from(event.currentTarget.files ?? []));
+                      setError("");
+                      setSuccess("");
+                    }}
                     className="sr-only"
                   />
                 </label>
@@ -236,7 +307,9 @@ export function DocumentLibrary({
               <input
                 name="title"
                 placeholder={
-                  tab === "text" ? "Document title" : "Optional shared title"
+                  tab === "text"
+                    ? "Document title"
+                    : "Optional title (single file only)"
                 }
                 className=" border border-border bg-sidebar px-4 py-3"
               />
@@ -263,12 +336,23 @@ export function DocumentLibrary({
                 className=" border border-border bg-sidebar px-4 py-3"
               />
               <button
-                disabled={pending}
-                className=" bg-primary px-5 py-3 font-semibold text-on-primary md:col-span-2 disabled:opacity-60"
+                disabled={pending || (tab === "upload" && selectedFiles.length === 0)}
+                className=" bg-primary px-5 py-3 font-semibold text-on-primary md:col-span-2 disabled:opacity-60 hover:cursor-pointer"
               >
-                {pending ? "Adding..." : "Add document"}
+                {pending
+                  ? tab === "upload"
+                    ? "Uploading..."
+                    : "Adding text..."
+                  : tab === "upload"
+                    ? selectedFiles.length
+                      ? `Upload ${selectedFiles.length} ${selectedFiles.length === 1 ? "file" : "files"}`
+                      : "Choose files to upload"
+                    : "Add document"}
               </button>
             </form>
+            <p className="mt-3 text-xs text-secondary-text">
+              Files are stored privately and processed in the background. Wait until a document shows PROCESSED before asking the tutor or generating study materials.
+            </p>
           </div>
 
           <div className="space-y-3">
@@ -311,7 +395,7 @@ export function DocumentLibrary({
                     )}
                     <button
                       onClick={() => remove(document.id)}
-                      className=" border border-error/30 px-3 py-2 text-sm text-error"
+                      className=" border border-error/30 px-3 py-2 text-sm text-error hover:cursor-pointer"
                     >
                       Delete
                     </button>
