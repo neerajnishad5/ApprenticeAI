@@ -7,11 +7,13 @@ describe("AI model routing", () => {
     expect(primaryProviderFor("short_rephrasing")).toBe("groq");
     expect(primaryProviderFor("document_summary")).toBe("gemini");
     expect(primaryProviderFor("quiz_generation")).toBe("gemini");
+    expect(primaryProviderFor("learning_recommendations")).toBe("gemini");
   });
 
   it("limits fallback to explicitly compatible tasks", () => {
     expect(fallbackProviderFor("complex_explanation", "gemini")).toBe("groq");
     expect(fallbackProviderFor("document_summary", "gemini")).toBe("groq");
     expect(fallbackProviderFor("general_chat", "gemini")).toBeNull();
+    expect(fallbackProviderFor("learning_recommendations", "gemini")).toBe("groq");
   });
 });

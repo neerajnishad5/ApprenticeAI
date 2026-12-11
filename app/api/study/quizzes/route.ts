@@ -18,7 +18,7 @@ export async function GET() {
       createdAt: true,
       _count: { select: { questions: true, attempts: true } },
       attempts: {
-        select: { id: true, score: true, total: true, submittedAt: true },
+        select: { id: true, score: true, correctCount: true, total: true, submittedAt: true },
         orderBy: { submittedAt: "desc" },
         take: 1,
       },

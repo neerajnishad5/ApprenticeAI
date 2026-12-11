@@ -24,6 +24,10 @@ model User {
   quizzes             Quiz[]
   quizAttempts        QuizAttempt[]
   studyGenerationJobs StudyGenerationJob[]
+  flashcardReviews    FlashcardReview[]
+  topicProgress       TopicProgress[]
+  studyActivities     StudyActivity[]
+  quizSessions        QuizSession[]
 }
 
 model Folder {
@@ -159,20 +163,27 @@ model FlashcardDeck {
 }
 
 model Flashcard {
-  id         String              @id @default(cuid())
-  userId     String
-  user       User                @relation(fields: [userId], references: [id], onDelete: Cascade)
-  deckId     String?
-  deck       FlashcardDeck?      @relation(fields: [deckId], references: [id], onDelete: SetNull)
-  question   String              @db.Text
-  answer     String              @db.Text
-  topic      String
-  difficulty FlashcardDifficulty
-  favorite   Boolean             @default(false)
-  sourceRefs Json?
-  createdAt  DateTime            @default(now())
-  updatedAt  DateTime            @updatedAt
+  id             String              @id @default(cuid())
+  userId         String
+  user           User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deckId         String?
+  deck           FlashcardDeck?      @relation(fields: [deckId], references: [id], onDelete: SetNull)
+  question       String              @db.Text
+  answer         String              @db.Text
+  topic          String
+  difficulty     FlashcardDifficulty
+  favorite       Boolean             @default(false)
+  sourceRefs     Json?
+  easeFactor     Float               @default(2.5)
+  intervalDays   Int                 @default(0)
+  repetitions    Int                 @default(0)
+  lastReviewedAt DateTime?
+  nextReviewAt   DateTime            @default(now())
+  reviews        FlashcardReview[]
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
 
+  @@index([userId, nextReviewAt])
   @@index([userId, topic])
   @@index([deckId])
 }
@@ -188,6 +199,7 @@ model Quiz {
   documentIds      Json
   questions        QuizQuestion[]
   attempts         QuizAttempt[]
+  sessions         QuizSession[]
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @updatedAt
 
@@ -213,21 +225,91 @@ model QuizQuestion {
 }
 
 model QuizAttempt {
-  id          String   @id @default(cuid())
-  quizId      String
-  quiz        Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
-  userId      String
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  score       Int
-  total       Int
-  answers     Json
-  results     Json
-  startedAt   DateTime
-  submittedAt DateTime @default(now())
-  createdAt   DateTime @default(now())
+  id           String   @id @default(cuid())
+  quizId       String
+  quiz         Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  score        Int
+  correctCount Int      @default(0)
+  total        Int
+  answers      Json
+  results      Json
+  startedAt    DateTime
+  submittedAt  DateTime @default(now())
+  createdAt    DateTime @default(now())
 
   @@index([userId, submittedAt])
   @@index([quizId, submittedAt])
+}
+
+model FlashcardReview {
+  id                 String                 @id @default(cuid())
+  userId             String
+  user               User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  flashcardId        String
+  flashcard          Flashcard              @relation(fields: [flashcardId], references: [id], onDelete: Cascade)
+  topic              String
+  rating             SpacedRepetitionRating
+  easeFactorBefore   Float
+  easeFactorAfter    Float
+  intervalDaysBefore Int
+  intervalDaysAfter  Int
+  durationSeconds    Int                    @default(0)
+  reviewedAt         DateTime               @default(now())
+
+  @@index([userId, reviewedAt])
+  @@index([userId, topic, reviewedAt])
+  @@index([flashcardId, reviewedAt])
+}
+
+model TopicProgress {
+  id                      String          @id @default(cuid())
+  userId                  String
+  user                    User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topicKey                String
+  topic                   String
+  totalQuestionsAttempted Int             @default(0)
+  correctAnswers          Int             @default(0)
+  incorrectAnswers        Int             @default(0)
+  flashcardsReviewed      Int             @default(0)
+  flashcardsAgain         Int             @default(0)
+  flashcardScoreTotal     Float           @default(0)
+  masteryScore            Float           @default(0)
+  confidenceLevel         ConfidenceLevel @default(LOW)
+  lastStudiedAt           DateTime        @default(now())
+  createdAt               DateTime        @default(now())
+  updatedAt               DateTime        @updatedAt
+
+  @@unique([userId, topicKey])
+  @@index([userId, masteryScore])
+  @@index([userId, lastStudiedAt])
+}
+
+model StudyActivity {
+  id              String            @id @default(cuid())
+  userId          String
+  user            User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type            StudyActivityType
+  topic           String?
+  durationSeconds Int               @default(0)
+  createdAt       DateTime          @default(now())
+
+  @@index([userId, createdAt])
+  @@index([userId, type, createdAt])
+}
+
+model QuizSession {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  quizId      String
+  quiz        Quiz      @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  startedAt   DateTime  @default(now())
+  expiresAt   DateTime?
+  completedAt DateTime?
+
+  @@index([userId, quizId, startedAt])
 }
 
 model StudyGenerationJob {
@@ -292,6 +374,24 @@ enum StudyGenerationStatus {
   PROCESSING
   COMPLETED
   FAILED
+}
+
+enum SpacedRepetitionRating {
+  AGAIN
+  HARD
+  GOOD
+  EASY
+}
+
+enum ConfidenceLevel {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum StudyActivityType {
+  QUIZ_ATTEMPT
+  FLASHCARD_REVIEW
 }
 
 enum ChatMessageRole {

@@ -1,24 +1,37 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import Link from "next/link";
 import { ThemeToggle } from "../theme-provider";
 import { MaterialsPanel } from "./materials-panel";
 import { FlashcardsPanel } from "./flashcards-panel";
 import { QuizzesPanel } from "./quizzes-panel";
+import { FlashcardReviewPanel } from "./flashcard-review-panel";
 import type { StudyDocument } from "./study-shared";
 
 const tabs = [
   { id: "materials", label: "Summaries & glossary" },
   { id: "flashcards", label: "Flashcards" },
+  { id: "review", label: "Spaced review" },
   { id: "quizzes", label: "Quizzes" },
 ] as const;
 
 type Tab = (typeof tabs)[number]["id"];
 
 export function StudyWorkspace({ documents }: { documents: StudyDocument[] }) {
-  const [tab, setTab] = useState<Tab>("materials");
-  const [selectedDocumentIds, setSelectedDocumentIds] = useState<string[]>([]);
+  const searchParams = useSearchParams();
+  const requestedTab = searchParams.get("tab");
+  const initialTab: Tab = tabs.some((item) => item.id === requestedTab)
+    ? (requestedTab as Tab)
+    : "materials";
+  const initialDocumentIds = searchParams
+    .getAll("documentIds")
+    .filter((id) => documents.some((document) => document.id === id));
+  const initialTopic = searchParams.get("topic") ?? "";
+  const [tab, setTab] = useState<Tab>(initialTab);
+  const [selectedDocumentIds, setSelectedDocumentIds] =
+    useState<string[]>(initialDocumentIds);
 
   function toggleDocument(id: string) {
     setSelectedDocumentIds((current) =>
@@ -39,6 +52,9 @@ export function StudyWorkspace({ documents }: { documents: StudyDocument[] }) {
           </p>
         </div>
         <div className="flex items-center gap-3">
+          <Link href="/progress" className="text-sm text-secondary-text hover:text-foreground">
+            Progress
+          </Link>
           <ThemeToggle />
           <Link href="/documents" className="text-sm text-secondary-text hover:text-foreground">
             Documents
@@ -50,7 +66,7 @@ export function StudyWorkspace({ documents }: { documents: StudyDocument[] }) {
       </header>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[270px_minmax(0,1fr)]">
-        <aside className="h-fit rounded-2xl border border-border bg-card p-5">
+        <aside className="h-fit border border-border bg-card p-5">
           <h2 className="font-semibold">Source documents</h2>
           <p className="mt-1 text-xs text-secondary-text">
             Choose one or more processed documents to ground generated material.
@@ -60,7 +76,7 @@ export function StudyWorkspace({ documents }: { documents: StudyDocument[] }) {
               {documents.map((document) => (
                 <label
                   key={document.id}
-                  className="flex cursor-pointer items-start gap-3 rounded-lg px-2 py-2 text-sm hover:bg-secondary"
+                  className="flex cursor-pointer items-start gap-3 px-2 py-2 text-sm hover:bg-secondary"
                 >
                   <input
                     type="checkbox"
@@ -73,7 +89,7 @@ export function StudyWorkspace({ documents }: { documents: StudyDocument[] }) {
               ))}
             </div>
           ) : (
-            <p className="mt-4 rounded-lg bg-sidebar p-3 text-sm text-secondary-text">
+            <p className="mt-4 bg-sidebar p-3 text-sm text-secondary-text">
               No processed documents yet. Upload or add text in your library first.
             </p>
           )}
@@ -88,7 +104,7 @@ export function StudyWorkspace({ documents }: { documents: StudyDocument[] }) {
               <button
                 key={item.id}
                 onClick={() => setTab(item.id)}
-                className={`rounded-lg px-4 py-2 text-sm font-medium ${
+                className={`px-4 py-2 text-sm font-medium ${
                   tab === item.id
                     ? "bg-primary text-on-primary"
                     : "border border-border bg-card hover:bg-secondary"
@@ -106,13 +122,16 @@ export function StudyWorkspace({ documents }: { documents: StudyDocument[] }) {
               <FlashcardsPanel
                 documents={documents}
                 selectedDocumentIds={selectedDocumentIds}
+                initialTopic={initialTopic}
               />
             )}
             {tab === "quizzes" && (
               <QuizzesPanel
                 selectedDocumentIds={selectedDocumentIds}
+                initialTopic={initialTopic}
               />
             )}
+            {tab === "review" && <FlashcardReviewPanel />}
           </div>
         </section>
       </div>

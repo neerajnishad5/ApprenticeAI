@@ -21,7 +21,7 @@ export default function DashboardPage() {
 async function DashboardContent() {
   const user = await requireCurrentUser();
   return (
-    <section className="rounded-3xl border border-border bg-card p-8">
+    <section className="border border-border bg-card p-8">
       <div className="flex items-center justify-between">
         <p className="text-sm uppercase tracking-[0.2em] text-primary">Dashboard</p>
         <ThemeToggle />
@@ -36,6 +36,9 @@ async function DashboardContent() {
       </Link>
       <Link href="/study" className="ml-3 mt-6 inline-flex rounded-lg border border-border px-4 py-2 font-semibold hover:bg-secondary">
         Study materials
+      </Link>
+      <Link href="/progress" className="ml-3 mt-6 inline-flex rounded-lg border border-border px-4 py-2 font-semibold hover:bg-secondary">
+        Learning progress
       </Link>
       <SignOutButton />
     </section>

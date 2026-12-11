@@ -9,6 +9,7 @@ export function primaryProviderFor(task: AITask): AIProviderName {
     case "flashcard_generation":
     case "quiz_generation":
     case "glossary_generation":
+    case "learning_recommendations":
     case "complex_explanation":
     case "general_chat":
       return "gemini";
@@ -26,6 +27,7 @@ export function fallbackProviderFor(
       "flashcard_generation",
       "quiz_generation",
       "glossary_generation",
+      "learning_recommendations",
       "complex_explanation",
     ].includes(task)
   ) {

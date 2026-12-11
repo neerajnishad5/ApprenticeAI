@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
 import remarkGfm from "remark-gfm";
@@ -53,6 +54,7 @@ export function TutorChat({
   documents: StudyDocument[];
   userName: string;
 }) {
+  const searchParams = useSearchParams();
   const [conversations, setConversations] = useState(initialConversations);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -61,7 +63,7 @@ export function TutorChat({
   );
   const [mode, setMode] = useState<ExplanationMode>("simple");
   const [quickFollowup, setQuickFollowup] = useState(false);
-  const [question, setQuestion] = useState("");
+  const [question, setQuestion] = useState(searchParams.get("question") ?? "");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [copyMessage, setCopyMessage] = useState("");

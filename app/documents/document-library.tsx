@@ -137,16 +137,16 @@ export function DocumentLibrary({
 
       <section className="mt-8 grid gap-6 lg:grid-cols-[320px_1fr]">
         <div className="space-y-6">
-          <div className="rounded-2xl border border-border bg-card p-5">
+          <div className="border border-border bg-card p-5">
             <h2 className="font-semibold">Folders</h2>
             <form onSubmit={createFolder} className="mt-4 flex gap-2">
               <input
                 name="folderName"
                 required
                 placeholder="New folder"
-                className="min-w-0 flex-1 rounded-lg border border-border bg-sidebar px-3 py-2"
+                className="min-w-0 flex-1 border border-border bg-sidebar px-3 py-2"
               />
-              <button className="rounded-lg bg-primary px-3 py-2 font-semibold text-on-primary">
+              <button className="bg-primary px-3 py-2 font-semibold text-on-primary">
                 Add
               </button>
             </form>
@@ -155,7 +155,7 @@ export function DocumentLibrary({
                 <button
                   key={folder.id}
                   onClick={() => router.push(`/documents?folder=${folder.id}`)}
-                  className="flex w-full justify-between rounded-lg px-3 py-2 text-left text-sm hover:bg-secondary"
+                  className="flex w-full justify-between px-3 py-2 text-left text-sm hover:bg-secondary"
                 >
                   <span>{folder.name}</span>
                   <span className="text-muted">{folder._count.documents}</span>
@@ -166,23 +166,23 @@ export function DocumentLibrary({
         </div>
 
         <div className="space-y-6">
-          <div className="rounded-2xl border border-border bg-card p-5">
+          <div className=" border border-border bg-card p-5">
             <div className="flex gap-2">
               <button
                 onClick={() => setTab("upload")}
-                className={`rounded-lg px-4 py-2 text-sm ${tab === "upload" ? "bg-primary text-on-primary" : "border border-border"}`}
+                className={` px-4 py-2 text-sm ${tab === "upload" ? "bg-primary text-on-primary" : "border border-border"}`}
               >
                 Upload files
               </button>
               <button
                 onClick={() => setTab("text")}
-                className={`rounded-lg px-4 py-2 text-sm ${tab === "text" ? "bg-primary text-on-primary" : "border border-border"}`}
+                className={` px-4 py-2 text-sm ${tab === "text" ? "bg-primary text-on-primary" : "border border-border"}`}
               >
                 Add text
               </button>
             </div>
             {error && (
-              <p className="mt-4 rounded-lg bg-error-surface px-4 py-3 text-sm text-error">
+              <p className="mt-4 bg-error-surface px-4 py-3 text-sm text-error">
                 {error}
               </p>
             )}
@@ -230,7 +230,7 @@ export function DocumentLibrary({
                   required
                   minLength={1}
                   placeholder="Paste study text..."
-                  className="min-h-40 rounded-lg border border-border bg-sidebar px-4 py-3 md:col-span-2"
+                  className="min-h-40  border border-border bg-sidebar px-4 py-3 md:col-span-2"
                 />
               )}
               <input
@@ -238,17 +238,17 @@ export function DocumentLibrary({
                 placeholder={
                   tab === "text" ? "Document title" : "Optional shared title"
                 }
-                className="rounded-lg border border-border bg-sidebar px-4 py-3"
+                className=" border border-border bg-sidebar px-4 py-3"
               />
               <input
                 name="tags"
                 placeholder="Tags (comma separated)"
-                className="rounded-lg border border-border bg-sidebar px-4 py-3"
+                className=" border border-border bg-sidebar px-4 py-3"
               />
               <select
                 name="folderId"
                 defaultValue=""
-                className="rounded-lg border border-border bg-sidebar px-4 py-3"
+                className=" border border-border bg-sidebar px-4 py-3"
               >
                 <option value="">No folder</option>
                 {folders.map((folder) => (
@@ -260,11 +260,11 @@ export function DocumentLibrary({
               <input
                 name="description"
                 placeholder="Description"
-                className="rounded-lg border border-border bg-sidebar px-4 py-3"
+                className=" border border-border bg-sidebar px-4 py-3"
               />
               <button
                 disabled={pending}
-                className="rounded-lg bg-primary px-5 py-3 font-semibold text-on-primary md:col-span-2 disabled:opacity-60"
+                className=" bg-primary px-5 py-3 font-semibold text-on-primary md:col-span-2 disabled:opacity-60"
               >
                 {pending ? "Adding..." : "Add document"}
               </button>
@@ -275,7 +275,7 @@ export function DocumentLibrary({
             {documents.map((document) => (
               <article
                 key={document.id}
-                className="rounded-2xl border border-border bg-card p-5"
+                className="border border-border bg-card p-5"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
@@ -304,14 +304,14 @@ export function DocumentLibrary({
                     {document.status === "FAILED" && (
                       <button
                         onClick={() => retry(document.id)}
-                        className="rounded-lg border border-border px-3 py-2 text-sm"
+                        className=" border border-border px-3 py-2 text-sm"
                       >
                         Retry
                       </button>
                     )}
                     <button
                       onClick={() => remove(document.id)}
-                      className="rounded-lg border border-error/30 px-3 py-2 text-sm text-error"
+                      className=" border border-error/30 px-3 py-2 text-sm text-error"
                     >
                       Delete
                     </button>
@@ -322,7 +322,7 @@ export function DocumentLibrary({
                     {document.tags.map((tag) => (
                       <span
                         key={tag.name}
-                        className="rounded-full bg-secondary px-2 py-1 text-xs text-secondary-text"
+                        className=" bg-secondary px-2 py-1 text-xs text-secondary-text"
                       >
                         #{tag.name}
                       </span>
@@ -332,7 +332,7 @@ export function DocumentLibrary({
               </article>
             ))}
             {documents.length === 0 && (
-              <p className="rounded-2xl border border-dashed border-border p-8 text-center text-secondary-text">
+              <p className=" border border-dashed border-border p-8 text-center text-secondary-text">
                 No documents yet.
               </p>
             )}

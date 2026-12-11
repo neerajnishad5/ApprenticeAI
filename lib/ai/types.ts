@@ -6,6 +6,7 @@ export type AITask =
   | "flashcard_generation"
   | "quiz_generation"
   | "glossary_generation"
+  | "learning_recommendations"
   | "complex_explanation"
   | "quick_followup"
   | "short_rephrasing"

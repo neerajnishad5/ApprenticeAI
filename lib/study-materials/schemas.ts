@@ -151,5 +151,74 @@ export const updateMaterialSchema = z.object({
 
 export const submitQuizAttemptSchema = z.object({
   answers: z.record(z.string(), z.string().max(5000)),
-  startedAt: z.string().datetime(),
+  sessionId: z.string().cuid(),
+});
+
+const editableQuizQuestionSchema = z
+  .object({
+    id: z.string().cuid(),
+    type: z.enum(quizQuestionTypes),
+    prompt: z.string().trim().min(5).max(2000),
+    options: z.array(z.string().trim().min(1).max(500)).max(8),
+    correctAnswer: z.string().trim().min(1).max(2000),
+    explanation: z.string().trim().min(1).max(2000),
+    topic: z.string().trim().min(1).max(120),
+    difficulty: z.enum(difficultyLevels),
+  })
+  .superRefine((question, context) => {
+    if (
+      question.type === "MULTIPLE_CHOICE" &&
+      (question.options.length < 2 ||
+        !question.options.some(
+          (option) =>
+            option.trim().toLowerCase() ===
+            question.correctAnswer.trim().toLowerCase(),
+        ))
+    ) {
+      context.addIssue({
+        code: "custom",
+        message: "Multiple-choice answers must match one of the options.",
+        path: ["correctAnswer"],
+      });
+    }
+
+    if (
+      question.type === "TRUE_FALSE" &&
+      !["true", "false"].includes(question.correctAnswer.toLowerCase())
+    ) {
+      context.addIssue({
+        code: "custom",
+        message: "True/false answers must be True or False.",
+        path: ["correctAnswer"],
+      });
+    }
+  });
+
+export const updateQuizSchema = z
+  .object({
+    title: z.string().trim().min(2).max(200).optional(),
+    questions: z.array(editableQuizQuestionSchema).min(1).max(30).optional(),
+  })
+  .refine(
+    (value) =>
+      value.title !== undefined ||
+      (value.questions !== undefined && value.questions.length > 0),
+    { message: "At least one quiz field must be updated." },
+  )
+  .superRefine((value, context) => {
+    if (!value.questions) return;
+    const ids = value.questions.map((question) => question.id);
+    if (new Set(ids).size !== ids.length) {
+      context.addIssue({
+        code: "custom",
+        message: "Quiz question IDs must be unique.",
+        path: ["questions"],
+      });
+    }
+  });
+
+export const flashcardReviewSchema = z.object({
+  cardId: z.string().cuid(),
+  rating: z.enum(["AGAIN", "HARD", "GOOD", "EASY"]),
+  reviewStartedAt: z.string().datetime(),
 });

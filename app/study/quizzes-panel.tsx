@@ -2,6 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { readApiError, SourceReferences, waitForStudyJob } from "./study-shared";
+import { EditableQuiz, QuizEditor } from "./quiz-editor";
 
 type QuizSummary = {
   id: string;
@@ -10,7 +11,13 @@ type QuizSummary = {
   topic: string | null;
   timeLimitSeconds: number | null;
   _count: { questions: number; attempts: number };
-  attempts: { id: string; score: number; total: number; submittedAt: string }[];
+  attempts: {
+    id: string;
+    score: number;
+    correctCount: number;
+    total: number;
+    submittedAt: string;
+  }[];
 };
 
 type QuizQuestion = {
@@ -26,7 +33,16 @@ type QuizQuestion = {
 
 type QuizDetails = Omit<QuizSummary, "_count"> & {
   questions: QuizQuestion[];
-  attempts: { id: string; score: number; total: number; submittedAt: string }[];
+  attempts: {
+    id: string;
+    score: number;
+    correctCount: number;
+    total: number;
+    submittedAt: string;
+  }[];
+  sessionId: string;
+  startedAt: string;
+  expiresAt: string | null;
 };
 
 type AttemptResult = {
@@ -36,11 +52,13 @@ type AttemptResult = {
   correctAnswer: string;
   explanation: string;
   isCorrect: boolean;
+  gradingFeedback?: string;
 };
 
 type QuizAttempt = {
   id: string;
   score: number;
+  correctCount: number;
   total: number;
   submittedAt: string;
   results: unknown;
@@ -85,8 +103,10 @@ function attemptResults(attempt: QuizAttempt | null): AttemptResult[] {
 
 export function QuizzesPanel({
   selectedDocumentIds,
+  initialTopic = "",
 }: {
   selectedDocumentIds: string[];
+  initialTopic?: string;
 }) {
   const [quizzes, setQuizzes] = useState<QuizSummary[]>([]);
   const [selectedTypes, setSelectedTypes] = useState<string[]>([
@@ -96,10 +116,12 @@ export function QuizzesPanel({
   const [count, setCount] = useState("10");
   const [difficulty, setDifficulty] = useState("MIXED");
   const [timeLimitMinutes, setTimeLimitMinutes] = useState("0");
-  const [topic, setTopic] = useState("");
+  const [topic, setTopic] = useState(initialTopic);
   const [activeQuiz, setActiveQuiz] = useState<QuizDetails | null>(null);
+  const [editingQuizId, setEditingQuizId] = useState<string | null>(null);
   const [answers, setAnswers] = useState<Record<string, string>>({});
-  const [startedAt, setStartedAt] = useState("");
+  const [sessionId, setSessionId] = useState("");
+  const [expiresAt, setExpiresAt] = useState<string | null>(null);
   const [timeLeft, setTimeLeft] = useState<number | null>(null);
   const [currentAttempt, setCurrentAttempt] = useState<QuizAttempt | null>(null);
   const [history, setHistory] = useState<QuizAttempt[]>([]);
@@ -186,7 +208,8 @@ export function QuizzesPanel({
       if (!response.ok) throw new Error(await readApiError(response, "Unable to open quiz."));
       const data = (await response.json()) as { quiz: QuizDetails };
       setActiveQuiz(data.quiz);
-      setStartedAt(new Date().toISOString());
+      setSessionId(data.quiz.sessionId);
+      setExpiresAt(data.quiz.expiresAt);
       setTimeLeft(data.quiz.timeLimitSeconds);
       setAnswers({});
       setCurrentAttempt(null);
@@ -200,14 +223,14 @@ export function QuizzesPanel({
   }
 
   const submitAttempt = useCallback(async () => {
-    if (!activeQuiz || !startedAt || pending || currentAttempt) return;
+    if (!activeQuiz || !sessionId || pending || currentAttempt) return;
     setPending(true);
     setError("");
     try {
       const response = await fetch(`/api/study/quizzes/${activeQuiz.id}/attempts`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ answers, startedAt }),
+        body: JSON.stringify({ answers, sessionId }),
       });
       if (!response.ok) throw new Error(await readApiError(response, "Unable to submit quiz."));
       const data = (await response.json()) as { attempt: QuizAttempt };
@@ -219,23 +242,25 @@ export function QuizzesPanel({
     } finally {
       setPending(false);
     }
-  }, [activeQuiz, answers, currentAttempt, pending, startedAt]);
+  }, [activeQuiz, answers, currentAttempt, pending, sessionId]);
   useEffect(() => {
     submitRef.current = () => void submitAttempt();
   }, [submitAttempt]);
 
   useEffect(() => {
-    if (!activeQuiz?.timeLimitSeconds || !startedAt || currentAttempt) return;
+    if (!activeQuiz?.timeLimitSeconds || !expiresAt || currentAttempt) return;
     const updateTime = () => {
-      const elapsed = Math.floor((Date.now() - new Date(startedAt).getTime()) / 1000);
-      const remaining = Math.max(0, activeQuiz.timeLimitSeconds! - elapsed);
+      const remaining = Math.max(
+        0,
+        Math.ceil((new Date(expiresAt).getTime() - Date.now()) / 1000),
+      );
       setTimeLeft(remaining);
       if (remaining === 0) submitRef.current();
     };
     updateTime();
     const interval = window.setInterval(updateTime, 1000);
     return () => window.clearInterval(interval);
-  }, [activeQuiz, startedAt, currentAttempt]);
+  }, [activeQuiz, expiresAt, currentAttempt]);
 
   async function showHistory(quizId: string) {
     const response = await fetch(`/api/study/quizzes/${quizId}/attempts`);
@@ -258,6 +283,18 @@ export function QuizzesPanel({
     if (activeQuiz?.id === quiz.id) setActiveQuiz(null);
   }
 
+  async function saveQuiz(quiz: EditableQuiz) {
+    const response = await fetch(`/api/study/quizzes/${quiz.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: quiz.title, questions: quiz.questions }),
+    });
+    if (!response.ok) return readApiError(response, "Unable to save quiz.");
+    await refreshQuizzes();
+    setEditingQuizId(null);
+    return null;
+  }
+
   function toggleType(type: string) {
     setSelectedTypes((current) =>
       current.includes(type)
@@ -273,7 +310,7 @@ export function QuizzesPanel({
 
   return (
     <div className="space-y-5">
-      {!activeQuiz && (
+      {!activeQuiz && !editingQuizId && (
         <>
           <section className="rounded-2xl border border-border bg-card p-5 sm:p-6">
             <h2 className="text-lg font-semibold">Create a quiz</h2>
@@ -317,8 +354,9 @@ export function QuizzesPanel({
               <div className="mt-4 space-y-3">
                 {quizzes.map((quiz) => (
                   <article key={quiz.id} className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-card p-5">
-                    <div><h3 className="font-semibold">{quiz.title}</h3><p className="mt-1 text-sm text-secondary-text">{quiz._count.questions} questions · {quiz.difficulty.toLowerCase()} · {quiz._count.attempts} attempts{quiz.topic ? ` · ${quiz.topic}` : ""}</p>{quiz.attempts[0] && <p className="mt-1 text-xs text-primary">Latest: {quiz.attempts[0].score}/{quiz.attempts[0].total}</p>}</div>
+                    <div><h3 className="font-semibold">{quiz.title}</h3><p className="mt-1 text-sm text-secondary-text">{quiz._count.questions} questions · {quiz.difficulty.toLowerCase()} · {quiz._count.attempts} attempts{quiz.topic ? ` · ${quiz.topic}` : ""}</p>{quiz.attempts[0] && <p className="mt-1 text-xs text-primary">Latest: {quiz.attempts[0].correctCount}/{quiz.attempts[0].total} ({quiz.attempts[0].score}%)</p>}</div>
                     <div className="flex gap-2">
+                      <button onClick={() => setEditingQuizId(quiz.id)} className="rounded-lg border border-border px-3 py-2 text-sm hover:bg-secondary">Edit</button>
                       <button disabled={pending} onClick={() => void openQuiz(quiz.id)} className="rounded-lg bg-primary px-3 py-2 text-sm font-medium text-on-primary disabled:opacity-50">Take quiz</button>
                       <button onClick={() => void showHistory(quiz.id)} className="rounded-lg border border-border px-3 py-2 text-sm hover:bg-secondary">Attempts</button>
                       <button onClick={() => void removeQuiz(quiz)} className="rounded-lg border border-border px-3 py-2 text-sm text-error hover:bg-error-surface">Delete</button>
@@ -333,13 +371,13 @@ export function QuizzesPanel({
                 <div className="mt-3 flex flex-wrap gap-2">
                   {history.map((attempt) => (
                     <button key={attempt.id} onClick={() => setReviewAttempt(attempt)} className="rounded-lg border border-border px-3 py-2 text-sm hover:bg-secondary">
-                      {attempt.score}/{attempt.total} · {new Date(attempt.submittedAt).toLocaleString()}
+                      {attempt.correctCount}/{attempt.total} ({attempt.score}%) · {new Date(attempt.submittedAt).toLocaleString()}
                     </button>
                   ))}
                 </div>
                 {reviewAttempt && (
                   <div className="mt-4 space-y-3 border-t border-border pt-4">
-                    <p className="font-medium">Review: {reviewAttempt.score}/{reviewAttempt.total}</p>
+                    <p className="font-medium">Review: {reviewAttempt.correctCount}/{reviewAttempt.total} ({reviewAttempt.score}%)</p>
                     {historyResults.map((result) => (
                       <div key={result.questionId} className="rounded-lg bg-sidebar p-3 text-sm">
                         <p className="font-medium">{result.prompt}</p>
@@ -355,6 +393,19 @@ export function QuizzesPanel({
         </>
       )}
 
+      {editingQuizId && !activeQuiz && (
+        <section className="border border-border bg-card p-5 sm:p-7">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+            <div>
+              <h2 className="text-xl font-semibold">Edit quiz</h2>
+              <p className="mt-1 text-sm text-secondary-text">Update the title, prompts, answers, and explanations.</p>
+            </div>
+            <button onClick={() => setEditingQuizId(null)} className="border border-border px-3 py-2 text-sm">Back to quizzes</button>
+          </div>
+          <QuizEditor quizId={editingQuizId} onCancel={() => setEditingQuizId(null)} onSave={saveQuiz} />
+        </section>
+      )}
+
       {activeQuiz && (
         <section className="rounded-2xl border border-border bg-card p-5 sm:p-7">
           <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-4">
@@ -368,8 +419,8 @@ export function QuizzesPanel({
           {error && <p className="mt-4 rounded-lg bg-error-surface px-4 py-3 text-sm text-error">{error}</p>}
           {visibleAttempt && (
             <div className="mt-5 rounded-xl bg-secondary p-4">
-              <p className="text-lg font-bold text-primary">Score: {visibleAttempt.score} / {visibleAttempt.total}</p>
-              <p className="text-sm text-secondary-text">{Math.round((visibleAttempt.score / Math.max(1, visibleAttempt.total)) * 100)}% correct</p>
+              <p className="text-lg font-bold text-primary">Score: {visibleAttempt.correctCount} / {visibleAttempt.total}</p>
+              <p className="text-sm text-secondary-text">{visibleAttempt.score}% correct</p>
             </div>
           )}
 
@@ -389,6 +440,9 @@ export function QuizzesPanel({
                           <p>{result.isCorrect ? "Correct" : "Incorrect"} · Your answer: {result.answer || "Not answered"}</p>
                           {!result.isCorrect && <p className="mt-1 font-medium">Correct answer: {result.correctAnswer}</p>}
                           <p className="mt-2 text-secondary-text">{result.explanation}</p>
+                          {result.gradingFeedback && (
+                            <p className="mt-2 text-secondary-text">{result.gradingFeedback}</p>
+                          )}
                           <SourceReferences sources={question.sourceRefs} />
                         </div>
                       ) : choices.length ? (

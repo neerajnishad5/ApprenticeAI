@@ -145,12 +145,30 @@ Phase 4 operational notes:
 - Generation uses bounded document context (up to 24 chunks / 36,000 characters)
   or topic-focused semantic retrieval. Each citation links back to its source
   document & includes a short excerpt.
-- Quiz answers are currently graded by normalized exact-text comparison.
-  Semantic grading for open-ended answers is not included.
-- Time limits are enforced by the quiz UI timer; server-side timed-attempt
-  enforcement is not included.
+- Quiz edits are owner-scoped, validate the submitted question set, and
+  invalidate any in-progress quiz sessions. Correct answers are only returned
+  by the authenticated edit endpoint, not the quiz-taking endpoint.
+- Open-ended answers that are not exact matches are graded using validated AI
+  feedback. Quiz sessions & time limits are enforced by the server.
 
-Phase 5 & later adaptive-learning features have not been started.
+Phase 5 includes:
+
+- SM-2 flashcard scheduling with Again, Hard, Good, & Easy ratings, review
+  history, due/upcoming/completed queues, & persisted card schedules
+- Topic mastery aggregates from quiz answers & flashcard reviews; weak-topic
+  detection requires at least five evidence events
+- Progress dashboard with daily/weekly activity, streaks, quiz accuracy,
+  flashcard reviews, topic mastery, & charts
+- Evidence-linked study recommendations, with optional AI wording refinement
+  that cannot change the actions or source links
+
+Phase 5 operational notes:
+
+- Daily activity & streak calculations use UTC. Recorded study time currently
+  comes from quiz sessions & timed flashcard reviews; passive document and
+  tutor activity is not included.
+- Topic mastery & recommendations use actual quiz/review history. New topics
+  remain unclassified until enough evidence is available.
 
 ## Architecture rules
 
