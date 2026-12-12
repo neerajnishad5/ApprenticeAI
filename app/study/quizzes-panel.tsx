@@ -4,6 +4,7 @@ import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { readApiError, SourceReferences, waitForStudyJob } from "./study-shared";
 import { EditableQuiz, QuizEditor } from "./quiz-editor";
 import { AI_STUDY_GENERATION_ENABLED } from "@/lib/study-materials/feature-flags";
+import { ConfirmDialog, FeedbackSnackbar } from "../components/feedback";
 
 type QuizSummary = {
   id: string;
@@ -120,6 +121,12 @@ export function QuizzesPanel({
   const [topic, setTopic] = useState(initialTopic);
   const [activeQuiz, setActiveQuiz] = useState<QuizDetails | null>(null);
   const [editingQuizId, setEditingQuizId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<QuizSummary | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [notification, setNotification] = useState<{
+    message: string;
+    severity: "success" | "error";
+  } | null>(null);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [sessionId, setSessionId] = useState("");
   const [expiresAt, setExpiresAt] = useState<string | null>(null);
@@ -274,14 +281,23 @@ export function QuizzesPanel({
   }
 
   async function removeQuiz(quiz: QuizSummary) {
-    if (!window.confirm(`Delete "${quiz.title}" and its attempts?`)) return;
-    const response = await fetch(`/api/study/quizzes/${quiz.id}`, { method: "DELETE" });
-    if (!response.ok) {
-      setError(await readApiError(response, "Unable to delete quiz."));
-      return;
+    setDeleting(true);
+    try {
+      const response = await fetch(`/api/study/quizzes/${quiz.id}`, { method: "DELETE" });
+      if (!response.ok) {
+        throw new Error(await readApiError(response, "Unable to delete quiz."));
+      }
+      setQuizzes((current) => current.filter((item) => item.id !== quiz.id));
+      if (activeQuiz?.id === quiz.id) setActiveQuiz(null);
+      setDeleteTarget(null);
+      setNotification({ message: "Quiz and its attempts deleted.", severity: "success" });
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "Unable to delete quiz.";
+      setError(message);
+      setNotification({ message, severity: "error" });
+    } finally {
+      setDeleting(false);
     }
-    setQuizzes((current) => current.filter((item) => item.id !== quiz.id));
-    if (activeQuiz?.id === quiz.id) setActiveQuiz(null);
   }
 
   async function saveQuiz(quiz: EditableQuiz) {
@@ -367,7 +383,7 @@ export function QuizzesPanel({
                       <button onClick={() => setEditingQuizId(quiz.id)} className="rounded-lg border border-border px-3 py-2 text-sm hover:bg-secondary">Edit</button>
                       <button disabled={pending} onClick={() => void openQuiz(quiz.id)} className="rounded-lg bg-primary px-3 py-2 text-sm font-medium text-on-primary disabled:opacity-50">Take quiz</button>
                       <button onClick={() => void showHistory(quiz.id)} className="rounded-lg border border-border px-3 py-2 text-sm hover:bg-secondary">Attempts</button>
-                      <button onClick={() => void removeQuiz(quiz)} className="rounded-lg border border-border px-3 py-2 text-sm text-error hover:bg-error-surface">Delete</button>
+                      <button onClick={() => setDeleteTarget(quiz)} className="rounded-lg border border-border px-3 py-2 text-sm text-error hover:bg-error-surface">Delete</button>
                     </div>
                   </article>
                 ))}
@@ -488,6 +504,27 @@ export function QuizzesPanel({
           )}
         </section>
       )}
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Delete quiz?"
+        description={
+          <>
+            Permanently delete <strong>{deleteTarget?.title}</strong>, including
+            all saved questions and attempt history?
+          </>
+        }
+        pending={deleting}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => {
+          if (deleteTarget) void removeQuiz(deleteTarget);
+        }}
+      />
+      <FeedbackSnackbar
+        open={Boolean(notification)}
+        message={notification?.message ?? ""}
+        severity={notification?.severity ?? "success"}
+        onClose={() => setNotification(null)}
+      />
     </div>
   );
 }

@@ -7,7 +7,7 @@ export const instant = false;
 
 export default function DashboardPage() {
   return (
-    <main className="min-h-screen bg-background px-6 py-16 text-foreground">
+    <main className="min-h-screen bg-background px-6 py-12 sm:py-16 text-foreground">
       <div className="mx-auto max-w-4xl">
         <Suspense
           fallback={<p className="text-secondary-text">Loading account...</p>}
@@ -22,43 +22,67 @@ export default function DashboardPage() {
 async function DashboardContent() {
   const user = await requireCurrentUser();
   return (
-    <section className="border border-border bg-card p-8">
-      <div className="flex items-center justify-between">
-        <p className="text-sm mt-4 uppercase tracking-[0.2em] text-primary">
-          Dashboard
-        </p>
+    <section className="border border-border bg-card p-6 sm:p-8 md:p-10">
+      {/* Header */}
+      <div className="flex items-center justify-between gap-4">
+        <h1 className="text-3xl sm:text-4xl font-bold">ApprenticeAI</h1>
         <ThemeToggle />
       </div>
-      <h1 className="mt-3 text-4xl font-bold">Welcome, {user.name}</h1>
-      <p className="mt-3 text-secondary-text">{user.email}</p>
-      <div className="buttons mt-6 flex flex-wrap gap-3">
-        <Link
-          href="/documents"
-          className="mt-6 inline-flex rounded-lg bg-primary px-4 py-2 font-semibold text-on-primary"
-        >
-          Open documents
-        </Link>
-        <Link
-          href="/tutor"
-          className="ml-3 mt-6 inline-flex rounded-lg border border-border px-4 py-2 font-semibold hover:bg-secondary"
-        >
-          Ask AI Tutor
-        </Link>
-        <div className="hide display-none" style={{ display: "none" }}>
+
+      {/* Dashboard Label */}
+      <div className="mt-8">
+        <p className="text-sm uppercase tracking-[0.2em] text-primary">
+          Dashboard
+        </p>
+
+        {/* Welcome Section */}
+        <div className="mt-4">
+          <h2 className="text-3xl sm:text-4xl font-bold">
+            Welcome, {user.name}
+          </h2>
+
+          <p className="mt-2 text-secondary-text">{user.email}</p>
+        </div>
+      </div>
+
+      {/* Divider */}
+      <div className="my-8 border-t border-border" />
+
+      {/* Navigation Actions */}
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+        <div className="flex flex-col sm:flex-row gap-3">
           <Link
-            href="/study"
-            className="ml-3 mt-6 inline-flex rounded-lg border border-border px-4 py-2 font-semibold hover:bg-secondary"
+            href="/documents"
+            className="inline-flex items-center justify-center rounded-lg bg-primary px-5 py-2.5 font-semibold text-on-primary transition-opacity hover:opacity-90"
           >
-            Study materials
+            Open documents
           </Link>
           <Link
-            href="/progress"
-            className="ml-3 mt-6 inline-flex rounded-lg border border-border px-4 py-2 font-semibold hover:bg-secondary"
+            href="/tutor"
+            className="inline-flex items-center justify-center rounded-lg border border-border px-5 py-2.5 font-semibold transition-colors hover:bg-secondary"
           >
-            Learning progress
+            Ask AI Tutor
           </Link>
         </div>
-        <SignOutButton />
+
+        {/* Account Actions */}
+        <div className="sm:ml-auto">
+          <SignOutButton />
+        </div>
+      </div>
+
+      {/* Additional Navigation */}
+      <div className="mt-8 flex flex-wrap gap-x-6 gap-y-3 text-sm text-secondary-text hidden">
+        <Link href="/study" className="transition-colors hover:text-foreground">
+          Study materials
+        </Link>
+
+        <Link
+          href="/progress"
+          className="transition-colors hover:text-foreground"
+        >
+          Learning progress
+        </Link>
       </div>
     </section>
   );

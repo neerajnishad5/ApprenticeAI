@@ -8,6 +8,7 @@ import {
   waitForStudyJob,
 } from "./study-shared";
 import { AI_STUDY_GENERATION_ENABLED } from "@/lib/study-materials/feature-flags";
+import { ConfirmDialog, FeedbackSnackbar } from "../components/feedback";
 
 type Deck = { id: string; name: string; _count?: { cards: number } };
 type Flashcard = {
@@ -20,6 +21,9 @@ type Flashcard = {
   deckId: string | null;
   sourceRefs: unknown;
 };
+type DeleteTarget =
+  | { type: "deck"; deck: Deck }
+  | { type: "card"; card: Flashcard };
 
 export function FlashcardsPanel({
   documents,
@@ -40,6 +44,12 @@ export function FlashcardsPanel({
   const [count, setCount] = useState("10");
   const [deckName, setDeckName] = useState("");
   const [editing, setEditing] = useState<Flashcard | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [notification, setNotification] = useState<{
+    message: string;
+    severity: "success" | "error";
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -153,22 +163,29 @@ export function FlashcardsPanel({
   }
 
   async function removeDeck(deck: Deck) {
-    if (
-      !window.confirm(
-        `Delete "${deck.name}"? Its cards will be kept outside a deck.`,
-      )
-    )
-      return;
-    const response = await fetch(`/api/study/decks/${deck.id}`, {
-      method: "DELETE",
-    });
-    if (!response.ok) {
-      setError(await readApiError(response, "Unable to delete deck."));
-      return;
+    setDeleting(true);
+    try {
+      const response = await fetch(`/api/study/decks/${deck.id}`, {
+        method: "DELETE",
+      });
+      if (!response.ok) {
+        throw new Error(await readApiError(response, "Unable to delete deck."));
+      }
+      if (deckFilter === deck.id) setDeckFilter("");
+      if (deckId === deck.id) setDeckId("");
+      await refresh();
+      setDeleteTarget(null);
+      setNotification({
+        message: "Deck deleted. Its flashcards were kept.",
+        severity: "success",
+      });
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "Unable to delete deck.";
+      setError(message);
+      setNotification({ message, severity: "error" });
+    } finally {
+      setDeleting(false);
     }
-    if (deckFilter === deck.id) setDeckFilter("");
-    if (deckId === deck.id) setDeckId("");
-    await refresh();
   }
 
   async function generate(event: FormEvent<HTMLFormElement>) {
@@ -230,6 +247,7 @@ export function FlashcardsPanel({
         );
       form.reset();
       await refresh();
+      setNotification({ message: "Flashcard created.", severity: "success" });
     } catch (cause) {
       setError(
         cause instanceof Error ? cause.message : "Unable to create flashcard.",
@@ -283,15 +301,24 @@ export function FlashcardsPanel({
   }
 
   async function removeCard(card: Flashcard) {
-    if (!window.confirm("Delete this flashcard?")) return;
-    const response = await fetch(`/api/study/flashcards/${card.id}`, {
-      method: "DELETE",
-    });
-    if (!response.ok) {
-      setError(await readApiError(response, "Unable to delete flashcard."));
-      return;
+    setDeleting(true);
+    try {
+      const response = await fetch(`/api/study/flashcards/${card.id}`, {
+        method: "DELETE",
+      });
+      if (!response.ok) {
+        throw new Error(await readApiError(response, "Unable to delete flashcard."));
+      }
+      setCards((current) => current.filter((item) => item.id !== card.id));
+      setDeleteTarget(null);
+      setNotification({ message: "Flashcard deleted.", severity: "success" });
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "Unable to delete flashcard.";
+      setError(message);
+      setNotification({ message, severity: "error" });
+    } finally {
+      setDeleting(false);
     }
-    setCards((current) => current.filter((item) => item.id !== card.id));
   }
 
   return (
@@ -412,7 +439,7 @@ export function FlashcardsPanel({
                 Edit
               </button>
               <button
-                onClick={() => void removeDeck(deck)}
+                onClick={() => setDeleteTarget({ type: "deck", deck })}
                 aria-label={`Delete ${deck.name}`}
                 className="px-1 text-error"
               >
@@ -657,7 +684,7 @@ export function FlashcardsPanel({
                         Edit
                       </button>
                       <button
-                        onClick={() => void removeCard(card)}
+                        onClick={() => setDeleteTarget({ type: "card", card })}
                         className="rounded-lg border border-border px-3 py-1.5 text-sm text-error hover:bg-error-surface"
                       >
                         Delete
@@ -670,6 +697,32 @@ export function FlashcardsPanel({
           </div>
         )}
       </section>
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title={deleteTarget?.type === "deck" ? "Delete deck?" : "Delete flashcard?"}
+        description={
+          deleteTarget?.type === "deck" ? (
+            <>
+              Delete <strong>{deleteTarget.deck.name}</strong>? Its flashcards
+              will be kept and moved out of the deck.
+            </>
+          ) : (
+            <>Permanently delete <strong>{deleteTarget?.type === "card" ? deleteTarget.card.question : ""}</strong> and its review history?</>
+          )
+        }
+        pending={deleting}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => {
+          if (deleteTarget?.type === "deck") void removeDeck(deleteTarget.deck);
+          if (deleteTarget?.type === "card") void removeCard(deleteTarget.card);
+        }}
+      />
+      <FeedbackSnackbar
+        open={Boolean(notification)}
+        message={notification?.message ?? ""}
+        severity={notification?.severity ?? "success"}
+        onClose={() => setNotification(null)}
+      />
     </div>
   );
 }

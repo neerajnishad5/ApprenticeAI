@@ -8,6 +8,7 @@ import rehypeHighlight from "rehype-highlight";
 import remarkGfm from "remark-gfm";
 import type { ExplanationMode } from "@/lib/ai/prompt-manager";
 import { ThemeToggle } from "../theme-provider";
+import { ConfirmDialog, FeedbackSnackbar } from "../components/feedback";
 
 type ConversationSummary = {
   id: string;
@@ -67,6 +68,12 @@ export function TutorChat({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [copyMessage, setCopyMessage] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState<ConversationSummary | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [notification, setNotification] = useState<{
+    message: string;
+    severity: "success" | "error";
+  } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -125,18 +132,30 @@ export function TutorChat({
   }
 
   async function deleteConversation(id: string) {
-    if (!window.confirm("Delete this conversation and its messages?")) return;
-    const response = await fetch(`/api/tutor/conversations/${id}`, {
-      method: "DELETE",
-    });
-    if (!response.ok) {
-      setError((await response.json()).error ?? "Unable to delete conversation.");
-      return;
-    }
-    setConversations((current) => current.filter((item) => item.id !== id));
-    if (activeId === id) {
-      setActiveId(null);
-      setMessages([]);
+    setDeleting(true);
+    try {
+      const response = await fetch(`/api/tutor/conversations/${id}`, {
+        method: "DELETE",
+      });
+      if (!response.ok) {
+        const data = (await response.json().catch(() => null)) as
+          | { error?: string }
+          | null;
+        throw new Error(data?.error ?? "Unable to delete conversation.");
+      }
+      setConversations((current) => current.filter((item) => item.id !== id));
+      if (activeId === id) {
+        setActiveId(null);
+        setMessages([]);
+      }
+      setDeleteTarget(null);
+      setNotification({ message: "Conversation deleted.", severity: "success" });
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "Unable to delete conversation.";
+      setError(message);
+      setNotification({ message, severity: "error" });
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -295,7 +314,7 @@ export function TutorChat({
                 {conversation.title}
               </button>
               <button title="Rename" onClick={() => renameConversation(conversation.id)} className="px-2 text-xs text-secondary-text hover:text-foreground">✎</button>
-              <button title="Delete" onClick={() => deleteConversation(conversation.id)} className="px-2 text-xs text-secondary-text hover:text-error">×</button>
+              <button title="Delete" onClick={() => setDeleteTarget(conversation)} className="px-2 text-xs text-secondary-text hover:text-error">×</button>
             </div>
           ))}
           {conversations.length === 0 && <p className="px-3 text-sm text-muted">Your conversations will appear here.</p>}
@@ -425,6 +444,27 @@ export function TutorChat({
           </div>
         </div>
       </section>
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Delete conversation?"
+        description={
+          <>
+            Permanently delete <strong>{deleteTarget?.title}</strong> and all
+            messages in this conversation?
+          </>
+        }
+        pending={deleting}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => {
+          if (deleteTarget) void deleteConversation(deleteTarget.id);
+        }}
+      />
+      <FeedbackSnackbar
+        open={Boolean(notification)}
+        message={notification?.message ?? ""}
+        severity={notification?.severity ?? "success"}
+        onClose={() => setNotification(null)}
+      />
     </div>
   );
 }

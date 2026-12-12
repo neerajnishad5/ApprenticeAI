@@ -4,6 +4,7 @@ import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ThemeToggle } from "../../theme-provider";
+import { ConfirmDialog, FeedbackSnackbar } from "../../components/feedback";
 
 type Props = {
   document: {
@@ -28,6 +29,11 @@ export function DocumentViewer({ document }: Props) {
   const [editing, setEditing] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [notification, setNotification] = useState<{
+    message: string;
+    severity: "success" | "error";
+  } | null>(null);
   const [title, setTitle] = useState(document.title);
   const [description, setDescription] = useState(document.description ?? "");
 
@@ -63,9 +69,25 @@ export function DocumentViewer({ document }: Props) {
   }
 
   async function remove() {
-    if (!window.confirm("Delete this document and all extracted chunks?")) return;
-    await fetch(`/api/documents/${document.id}`, { method: "DELETE" });
-    router.replace("/documents");
+    setPending(true);
+    try {
+      const response = await fetch(`/api/documents/${document.id}`, {
+        method: "DELETE",
+      });
+      if (!response.ok) {
+        const data = (await response.json().catch(() => null)) as
+          | { error?: string }
+          | null;
+        throw new Error(data?.error ?? "Unable to delete document.");
+      }
+      router.replace("/documents?deleted=1");
+    } catch (cause) {
+      setNotification({
+        message: cause instanceof Error ? cause.message : "Unable to delete document.",
+        severity: "error",
+      });
+      setPending(false);
+    }
   }
 
   return (
@@ -85,8 +107,8 @@ export function DocumentViewer({ document }: Props) {
             <textarea name="description" value={description} onChange={(event) => setDescription(event.target.value)} className="min-h-24 rounded-lg border border-border bg-sidebar px-4 py-3" />
             <input name="tags" defaultValue={document.tags.map((tag) => tag.name).join(", ")} className="rounded-lg border border-border bg-sidebar px-4 py-3" />
             <div className="flex gap-2">
-              <button disabled={pending} className="rounded-lg bg-primary px-4 py-2 font-semibold text-on-primary">{pending ? "Saving..." : "Save"}</button>
-              <button type="button" onClick={() => setEditing(false)} className="rounded-lg border border-border px-4 py-2">Cancel</button>
+              <button disabled={pending} className="rounded-lg bg-primary px-4 py-2 font-semibold text-on-primary hover:cursor-pointer">{pending ? "Saving..." : "Save"}</button>
+              <button type="button" onClick={() => setEditing(false)} className="rounded-lg border border-border px-4 py-2 hover:cursor-pointer">Cancel</button>
             </div>
           </form>
         ) : (
@@ -97,8 +119,8 @@ export function DocumentViewer({ document }: Props) {
                 {document.description && <p className="mt-3 text-secondary-text">{document.description}</p>}
               </div>
               <div className="flex gap-2">
-                <button onClick={() => setEditing(true)} className="rounded-lg border border-border px-3 py-2 text-sm">Rename / edit</button>
-                <button onClick={remove} className="rounded-lg border border-error/30 px-3 py-2 text-sm text-error">Delete</button>
+                <button onClick={() => setEditing(true)} className="rounded-lg border border-border px-3 py-2 text-sm hover:cursor-pointer">Rename / edit</button>
+                <button onClick={() => setDeleteOpen(true)} className="rounded-lg border border-error/30 px-3 py-2 text-sm text-error hover:cursor-pointer">Delete</button>
               </div>
             </div>
           </>
@@ -128,10 +150,30 @@ export function DocumentViewer({ document }: Props) {
         )}
       </section>
 
-      <section className="mt-6 rounded-2xl border border-dashed border-border p-6">
+      {/* <section className="mt-6 rounded-2xl border border-dashed border-border p-6">
         <h2 className="text-xl font-semibold">AI study resources</h2>
         <p className="mt-2 text-sm text-secondary-text">Study resources are available after the AI study features phase.</p>
-      </section>
+      </section> */}
+
+      <ConfirmDialog
+        open={deleteOpen}
+        title="Delete document?"
+        description={
+          <>
+            This permanently deletes <strong>{document.title}</strong>, its
+            original file.
+          </>
+        }
+        pending={pending}
+        onCancel={() => setDeleteOpen(false)}
+        onConfirm={() => void remove()}
+      />
+      <FeedbackSnackbar
+        open={Boolean(notification)}
+        message={notification?.message ?? ""}
+        severity={notification?.severity ?? "success"}
+        onClose={() => setNotification(null)}
+      />
     </div>
   );
 }
