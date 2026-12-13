@@ -65,6 +65,9 @@ worker.on("failed", (job, error) => {
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => {
-    void worker.close().then(() => connection.quit());
+    void worker.close().then(async () => {
+      await connection.quit();
+      await prisma.$disconnect();
+    });
   });
 }

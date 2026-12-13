@@ -12,7 +12,7 @@ const connection = new IORedis(
   { maxRetriesPerRequest: null },
 );
 
-new Worker(
+const worker = new Worker(
   "document-processing",
   async (job) => {
     const { documentId } = job.data as { documentId: string };
@@ -71,3 +71,12 @@ new Worker(
   },
   { connection },
 );
+
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
+  process.once(signal, () => {
+    void worker.close().then(async () => {
+      await connection.quit();
+      await prisma.$disconnect();
+    });
+  });
+}
