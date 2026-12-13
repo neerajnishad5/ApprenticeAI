@@ -77,12 +77,6 @@ async function DashboardContent() {
           Study materials
         </Link>
 
-        <Link
-          href="/progress"
-          className="transition-colors hover:text-foreground"
-        >
-          Learning progress
-        </Link>
       </div>
     </section>
   );

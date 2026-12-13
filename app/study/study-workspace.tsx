@@ -7,14 +7,12 @@ import { ThemeToggle } from "../theme-provider";
 import { MaterialsPanel } from "./materials-panel";
 import { FlashcardsPanel } from "./flashcards-panel";
 import { QuizzesPanel } from "./quizzes-panel";
-import { FlashcardReviewPanel } from "./flashcard-review-panel";
 import type { StudyDocument } from "./study-shared";
 import { AI_STUDY_GENERATION_ENABLED } from "@/lib/study-materials/feature-flags";
 
 const tabs = [
   { id: "materials", label: "Summaries & glossary" },
   { id: "flashcards", label: "Flashcards" },
-  { id: "review", label: "Spaced review" },
   { id: "quizzes", label: "Quizzes" },
 ] as const;
 
@@ -49,13 +47,10 @@ export function StudyWorkspace({ documents }: { documents: StudyDocument[] }) {
           <p className="text-sm uppercase tracking-[0.2em] text-primary">Learn</p>
           <h1 className="mt-2 text-3xl font-bold sm:text-4xl">Study materials</h1>
           <p className="mt-2 max-w-2xl text-sm text-secondary-text">
-            Manage your study resources, create flashcards manually, and review cards that are due.
+            Manage your study resources and flashcards.
           </p>
         </div>
         <div className="flex items-center gap-3">
-          <Link href="/progress" className="text-sm text-secondary-text hover:text-foreground">
-            Progress
-          </Link>
           <ThemeToggle />
           <Link href="/documents" className="text-sm text-secondary-text hover:text-foreground">
             Documents
@@ -134,7 +129,6 @@ export function StudyWorkspace({ documents }: { documents: StudyDocument[] }) {
                 initialTopic={initialTopic}
               />
             )}
-            {tab === "review" && <FlashcardReviewPanel />}
           </div>
         </section>
       </div>
