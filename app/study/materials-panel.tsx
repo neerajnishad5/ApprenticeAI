@@ -5,6 +5,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { readApiError, SourceReferences, waitForStudyJob } from "./study-shared";
 import { AI_STUDY_GENERATION_ENABLED } from "@/lib/study-materials/feature-flags";
+import { ConfirmDialog, FeedbackSnackbar } from "../components/feedback";
 
 type Material = {
   id: string;
@@ -39,6 +40,12 @@ export function MaterialsPanel({
   const [error, setError] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editValues, setEditValues] = useState<Record<string, { title: string; body: string }>>({});
+  const [deleteTarget, setDeleteTarget] = useState<Material | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [notification, setNotification] = useState<{
+    message: string;
+    severity: "success" | "error";
+  } | null>(null);
 
   async function refresh() {
     const response = await fetch("/api/study/materials");
@@ -123,15 +130,25 @@ export function MaterialsPanel({
   }
 
   async function remove(material: Material) {
-    if (!window.confirm(`Delete "${material.title}"?`)) return;
-    const response = await fetch(`/api/study/materials/${material.id}`, {
-      method: "DELETE",
-    });
-    if (!response.ok) {
-      setError(await readApiError(response, "Unable to delete material."));
-      return;
+    setDeleting(true);
+    try {
+      const response = await fetch(`/api/study/materials/${material.id}`, {
+        method: "DELETE",
+      });
+      if (!response.ok) {
+        throw new Error(await readApiError(response, "Unable to delete material."));
+      }
+      setMaterials((current) => current.filter((item) => item.id !== material.id));
+      setDeleteTarget(null);
+      setNotification({ message: "Study material deleted.", severity: "success" });
+    } catch (cause) {
+      setNotification({
+        message: cause instanceof Error ? cause.message : "Unable to delete material.",
+        severity: "error",
+      });
+    } finally {
+      setDeleting(false);
     }
-    setMaterials((current) => current.filter((item) => item.id !== material.id));
   }
 
   return (
@@ -223,7 +240,7 @@ export function MaterialsPanel({
                     ) : (
                       <button onClick={() => startEditing(material)} className="rounded-lg border border-border px-3 py-2 text-sm hover:bg-secondary">Edit</button>
                     )}
-                    <button onClick={() => void remove(material)} className="rounded-lg border border-border px-3 py-2 text-sm text-error hover:bg-error-surface">Delete</button>
+                    <button onClick={() => setDeleteTarget(material)} className="rounded-lg border border-border px-3 py-2 text-sm text-error hover:bg-error-surface">Delete</button>
                   </div>
                 </div>
                 {editing ? (
@@ -250,6 +267,22 @@ export function MaterialsPanel({
           })
         )}
       </section>
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Delete study material?"
+        description={<>Permanently delete <strong>{deleteTarget?.title}</strong>?</>}
+        pending={deleting}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => {
+          if (deleteTarget) void remove(deleteTarget);
+        }}
+      />
+      <FeedbackSnackbar
+        open={Boolean(notification)}
+        message={notification?.message ?? ""}
+        severity={notification?.severity ?? "success"}
+        onClose={() => setNotification(null)}
+      />
     </div>
   );
 }

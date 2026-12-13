@@ -1,5 +1,4 @@
 "use client";
-
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -19,7 +18,7 @@ export function SignOutButton() {
       type="button"
       disabled={pending}
       onClick={signOut}
-      className="mt-8 rounded-lg border border-border px-4 py-2 text-sm hover:bg-secondary disabled:opacity-60 hover:cursor-pointer"
+      className="rounded-lg border border-border px-4 py-2 text-sm hover:bg-secondary disabled:opacity-60 hover:cursor-pointer"
     >
       {pending ? "Signing out..." : "Sign out"}
     </button>

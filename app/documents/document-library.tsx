@@ -1,9 +1,9 @@
 "use client";
-
-import { FormEvent, useState } from "react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ThemeToggle } from "../theme-provider";
+import { ConfirmDialog, FeedbackSnackbar } from "../components/feedback";
 
 type Folder = {
   id: string;
@@ -31,19 +31,57 @@ export function DocumentLibrary({
   initialFolders: Folder[];
 }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [documents, setDocuments] = useState(initialDocuments);
   const [folders, setFolders] = useState(initialFolders);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [statusUpdateError, setStatusUpdateError] = useState("");
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [deleteTarget, setDeleteTarget] = useState<Document | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [notification, setNotification] = useState<{
+    message: string;
+    severity: "success" | "error";
+  } | null>(null);
   const [tab, setTab] = useState<"upload" | "text">("upload");
 
-  async function refresh() {
-    const response = await fetch("/api/documents");
-    const data = await response.json();
-    if (response.ok) setDocuments(data.documents);
-  }
+  const refresh = useCallback(async () => {
+    const response = await fetch("/api/documents", { cache: "no-store" });
+    if (!response.ok) {
+      throw new Error("Unable to refresh documents.");
+    }
+    const data = (await response.json()) as { documents: Document[] };
+    setDocuments(data.documents);
+    setStatusUpdateError("");
+  }, []);
+
+  useEffect(() => {
+    if (!documents.some((document) => ["UPLOADED", "PROCESSING"].includes(document.status))) {
+      return;
+    }
+
+    let active = true;
+    let timeout: ReturnType<typeof setTimeout>;
+    const poll = async () => {
+      try {
+        await refresh();
+      } catch {
+        if (active) {
+          setStatusUpdateError("Could not refresh document statuses. Retrying...");
+        }
+      } finally {
+        if (active) timeout = setTimeout(() => void poll(), 2500);
+      }
+    };
+
+    timeout = setTimeout(() => void poll(), 1500);
+    return () => {
+      active = false;
+      clearTimeout(timeout);
+    };
+  }, [documents, refresh]);
 
   async function createFolder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -61,8 +99,15 @@ export function DocumentLibrary({
         ...current,
         { ...data.folder, _count: { documents: 0 } },
       ]);
+      setNotification({ message: "Folder created.", severity: "success" });
     } else {
-      setError((await response.json()).error);
+      const data = (await response.json().catch(() => null)) as
+        | { error?: string }
+        | null;
+      setNotification({
+        message: data?.error ?? "Unable to create folder.",
+        severity: "error",
+      });
     }
   }
 
@@ -132,15 +177,47 @@ export function DocumentLibrary({
   }
 
   async function retry(id: string) {
-    await fetch(`/api/documents/${id}/retry`, { method: "POST" });
-    await refresh();
+    setError("");
+    try {
+      const response = await fetch(`/api/documents/${id}/retry`, { method: "POST" });
+      if (!response.ok) {
+        const data = (await response.json().catch(() => null)) as
+          | { error?: string }
+          | null;
+        throw new Error(data?.error ?? "Unable to retry document processing.");
+      }
+      await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Unable to retry document processing.");
+    }
   }
 
-  async function remove(id: string) {
-    if (!window.confirm("Delete this document and all extracted chunks?"))
-      return;
-    await fetch(`/api/documents/${id}`, { method: "DELETE" });
-    setDocuments((current) => current.filter((document) => document.id !== id));
+  async function removeDocument() {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      const response = await fetch(`/api/documents/${deleteTarget.id}`, {
+        method: "DELETE",
+      });
+      if (!response.ok) {
+        const data = (await response.json().catch(() => null)) as
+          | { error?: string }
+          | null;
+        throw new Error(data?.error ?? "Unable to delete document.");
+      }
+      setDocuments((current) =>
+        current.filter((document) => document.id !== deleteTarget.id),
+      );
+      setNotification({ message: "Document deleted.", severity: "success" });
+      setDeleteTarget(null);
+    } catch (cause) {
+      setNotification({
+        message: cause instanceof Error ? cause.message : "Unable to delete document.",
+        severity: "error",
+      });
+    } finally {
+      setDeleting(false);
+    }
   }
 
   return (
@@ -153,10 +230,9 @@ export function DocumentLibrary({
           <h1 className="mt-2 text-4xl font-bold">Documents</h1>
         </div>
         <div className="flex items-center gap-3">
-          <ThemeToggle />
           <Link
             href="/study"
-            className="text-sm text-secondary-text hover:text-foreground"
+            className="text-sm hidden text-secondary-text hover:text-foreground"
           >
             Study materials
           </Link>
@@ -166,6 +242,7 @@ export function DocumentLibrary({
           >
             Dashboard
           </Link>
+          <ThemeToggle />
         </div>
       </header>
 
@@ -235,7 +312,7 @@ export function DocumentLibrary({
             )}
             <form onSubmit={upload} className="mt-5 grid gap-4 md:grid-cols-2">
               {tab === "upload" ? (
-                <label className={`md:col-span-2 flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-border bg-sidebar px-6 py-10 text-center transition hover:border-primary hover:bg-secondary/50 ${pending ? "cursor-wait opacity-70" : "cursor-pointer"}`}>
+                <label className={`md:col-span-2 flex flex-col items-center justify-center border-2 border-dashed border-border bg-sidebar px-6 py-6 text-center transition hover:border-primary hover:bg-secondary/50 ${pending ? "cursor-wait opacity-70" : "cursor-pointer"}`}>
                   <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
                     <svg
                       xmlns="http://www.w3.org/2000/svg"
@@ -356,6 +433,11 @@ export function DocumentLibrary({
           </div>
 
           <div className="space-y-3">
+            {statusUpdateError && (
+              <p role="status" className="border border-border bg-card px-4 py-3 text-sm text-secondary-text">
+                {statusUpdateError}
+              </p>
+            )}
             {documents.map((document) => (
               <article
                 key={document.id}
@@ -371,7 +453,47 @@ export function DocumentLibrary({
                     </Link>
                     <p className="mt-1 text-xs text-secondary-text">
                       {(document.sizeBytes / 1024).toFixed(1)} KB ·{" "}
-                      {document.status}
+                      <span
+                        role="status"
+                        aria-live={["UPLOADED", "PROCESSING"].includes(document.status) ? "polite" : undefined}
+                        className={`inline-flex items-center gap-1.5 ${
+                          document.status === "PROCESSED"
+                            ? "text-success"
+                            : document.status === "FAILED"
+                              ? "text-error"
+                              : "text-secondary-text"
+                        }`}
+                      >
+                        {["UPLOADED", "PROCESSING"].includes(document.status) && (
+                          <svg
+                            aria-hidden="true"
+                            className="h-3.5 w-3.5 animate-spin"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                          >
+                            <circle
+                              className="opacity-25"
+                              cx="12"
+                              cy="12"
+                              r="9"
+                              stroke="currentColor"
+                              strokeWidth="3"
+                            />
+                            <path
+                              className="opacity-75"
+                              fill="currentColor"
+                              d="M12 3a9 9 0 0 0-9 9h3a6 6 0 0 1 6-6V3Z"
+                            />
+                          </svg>
+                        )}
+                        {document.status === "UPLOADED"
+                          ? "Queued"
+                          : document.status === "PROCESSING"
+                            ? "Processing"
+                            : document.status === "PROCESSED"
+                              ? "Processed"
+                              : "Failed"}
+                      </span>
                     </p>
                     {document.folder && (
                       <p className="mt-1 text-xs text-primary">
@@ -394,7 +516,7 @@ export function DocumentLibrary({
                       </button>
                     )}
                     <button
-                      onClick={() => remove(document.id)}
+                      onClick={() => setDeleteTarget(document)}
                       className=" border border-error/30 px-3 py-2 text-sm text-error hover:cursor-pointer"
                     >
                       Delete
@@ -423,6 +545,34 @@ export function DocumentLibrary({
           </div>
         </div>
       </section>
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Delete document?"
+        description={
+          <>
+            This permanently deletes <strong>{deleteTarget?.title}</strong>, & its
+            original file.
+          </>
+        }
+        pending={deleting}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => void removeDocument()}
+      />
+      <FeedbackSnackbar
+        open={searchParams.get("deleted") === "1" || Boolean(notification)}
+        message={
+          searchParams.get("deleted") === "1"
+            ? "Document deleted."
+            : notification?.message ?? ""
+        }
+        severity={searchParams.get("deleted") === "1" ? "success" : notification?.severity ?? "success"}
+        onClose={() => {
+          setNotification(null);
+          if (searchParams.get("deleted") === "1") {
+            router.replace("/documents", { scroll: false });
+          }
+        }}
+      />
     </div>
   );
 }
