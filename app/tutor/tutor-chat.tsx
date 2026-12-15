@@ -370,10 +370,10 @@ export function TutorChat({
                   )}
                   {message.role === "ASSISTANT" && message.content && (
                     <div className="mt-4 flex gap-2">
-                      <button onClick={() => copyResponse(message.content)} className="text-xs text-muted hover:text-foreground">Copy</button>
+                      <button onClick={() => copyResponse(message.content)} className="text-xs text-muted hover:text-foreground hover:cursor-pointer">Copy</button>
                       {copyMessage && <span className="text-xs text-primary">{copyMessage}</span>}
                       {!pending && message.id === messages[messages.length - 1]?.id && (
-                        <button onClick={() => sendMessage(undefined, true)} className="text-xs text-muted hover:text-foreground">Regenerate</button>
+                        <button onClick={() => sendMessage(undefined, true)} className="text-xs text-muted hover:text-foreground hover:cursor-pointer">Regenerate</button>
                       )}
                     </div>
                   )}
