@@ -72,11 +72,6 @@ Groq `openai/gpt-oss-20b` for quick follow-ups by default. Change the
 server-side `GEMINI_CHAT_MODEL` or `GROQ_CHAT_MODEL` values if those models
 are unavailable for your account.
 
-## Deployment
-
-See [DEPLOYMENT.md](./DEPLOYMENT.md) for the free-tier demo setup, provider
-configuration, and its limitations.
-
 ## Verification
 
 ```bash
